@@ -4048,14 +4048,15 @@ impl LibrarySkillAcquisitionService {
             .filter(|path| !path.is_empty())
             .map(ToOwned::to_owned)
             .or_else(|| (doc_path.as_deref() == Some("SKILL.md")).then(|| ".".to_string()));
-        let url = skill.readme_url.clone().or_else(|| {
-            SkillService::build_skill_doc_url(
-                &skill.repo_owner,
-                &skill.repo_name,
-                resolved_branch,
-                doc_path.as_deref().unwrap_or("SKILL.md"),
-            )
-        });
+        // Discovery metadata may name a branch that was unavailable and fell
+        // back during download. Persist the source URL from the snapshot that
+        // was actually admitted, not the stale requested URL.
+        let url = SkillService::build_skill_doc_url(
+            &skill.repo_owner,
+            &skill.repo_name,
+            resolved_branch,
+            doc_path.as_deref().unwrap_or("SKILL.md"),
+        );
         let default_directory = source
             .file_name()
             .map(|name| name.to_string_lossy().to_string())
@@ -4193,6 +4194,10 @@ impl LibrarySkillAcquisitionService {
         }
         Self::validate_internal_symlinks(source)?;
         let (display_name, description, compatibility) = Self::read_manifest(source)?;
+        let source_content_hash = Self::compute_library_hash(source)?;
+        if let Some(existing) = db.get_library_skill_by_content_hash(&source_content_hash)? {
+            return Ok(existing);
+        }
 
         let raw_directory = requested_directory
             .map(ToOwned::to_owned)
@@ -4233,6 +4238,12 @@ impl LibrarySkillAcquisitionService {
                 return Err(error);
             }
         };
+        if content_hash != source_content_hash {
+            let _ = fs::remove_dir_all(&destination);
+            return Err(anyhow!(
+                "admitted Skill content changed while copying into the Library"
+            ));
+        }
         let acquired_at = Utc::now().timestamp();
         let skill = LibrarySkill {
             id,

@@ -2288,6 +2288,8 @@
       "acquire": "Acquire",
       "acquired": "Acquired",
       "notAcquired": "Not acquired",
+      "consumerClaude": "Claude",
+      "consumerCodex": "Codex",
       "acquiring": "Acquiring...",
       "acquireSuccess": "Skill {{name}} acquired",
       "acquireFailed": "Failed to acquire skill",

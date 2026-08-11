@@ -2288,6 +2288,8 @@
       "acquire": "取得",
       "acquired": "取得済み",
       "notAcquired": "未取得",
+      "consumerClaude": "Claude",
+      "consumerCodex": "Codex",
       "acquiring": "取得中...",
       "acquireSuccess": "スキル {{name}} を取得しました",
       "acquireFailed": "スキルの取得に失敗しました",

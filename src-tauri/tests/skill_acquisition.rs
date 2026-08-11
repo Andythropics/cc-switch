@@ -62,6 +62,16 @@ fn acquisition_admits_a_valid_skill_without_deploying_it() {
     assert!(acquired.compatibility.claude.compatible);
     assert!(acquired.compatibility.codex.compatible);
 
+    let reused = LibrarySkillAcquisitionService::acquire_from_directory(
+        &state.db,
+        &source,
+        zip_source(),
+        Some("review-skill-copy"),
+    )
+    .expect("reuse identical content");
+    assert_eq!(reused.id, acquired.id);
+    assert!(!home.join(".cc-switch/skills/review-skill-copy").exists());
+
     let library_skill = home.join(".cc-switch").join("skills").join("review-skill");
     assert_eq!(
         fs::read_to_string(library_skill.join("SKILL.md")).expect("read preserved SKILL.md"),
@@ -220,7 +230,9 @@ fn git_and_marketplace_snapshots_converge_on_the_same_library_admission() {
         name: "careful-review".to_string(),
         description: "Review a change carefully".to_string(),
         directory: "skills/review-skill".to_string(),
-        readme_url: None,
+        readme_url: Some(
+            "https://github.com/owner/repo/blob/missing/skills/review-skill/SKILL.md".to_string(),
+        ),
         repo_owner: "owner".to_string(),
         repo_name: "repo".to_string(),
         repo_branch: "main".to_string(),
@@ -230,6 +242,10 @@ fn git_and_marketplace_snapshots_converge_on_the_same_library_admission() {
         (LibrarySourceKind::Git, "review-git"),
         (LibrarySourceKind::Marketplace, "review-marketplace"),
     ] {
+        if kind == LibrarySourceKind::Marketplace {
+            fs::write(source.join("assets/checklist.md"), "- marketplace\n")
+                .expect("make marketplace snapshot distinct");
+        }
         let acquired = LibrarySkillAcquisitionService::acquire_from_repository_snapshot(
             &state.db,
             repo.path(),
@@ -249,6 +265,14 @@ fn git_and_marketplace_snapshots_converge_on_the_same_library_admission() {
             acquired.source.marketplace.as_deref(),
             (kind == LibrarySourceKind::Marketplace).then_some("skills.sh")
         );
+        assert!(
+            acquired
+                .source
+                .url
+                .as_deref()
+                .is_some_and(|url| url.contains("/blob/main/skills/review-skill/SKILL.md")),
+            "source URL must reflect the resolved branch"
+        );
     }
 
     assert_eq!(state.db.list_library_skills().unwrap().len(), 2);
@@ -257,7 +281,7 @@ fn git_and_marketplace_snapshots_converge_on_the_same_library_admission() {
     assert!(!home.join(".agents").exists());
 }
 
-fn write_skill_zip(path: &std::path::Path, link_target: &str) {
+fn write_skill_zip(path: &std::path::Path, link_target: &str, checklist: &[u8]) {
     use zip::write::SimpleFileOptions;
 
     let file = fs::File::create(path).expect("create ZIP");
@@ -277,7 +301,7 @@ fn write_skill_zip(path: &std::path::Path, link_target: &str) {
     archive
         .start_file("review-skill/assets/checklist.md", options)
         .unwrap();
-    archive.write_all(b"- verify\n").unwrap();
+    archive.write_all(checklist).unwrap();
     archive
         .add_symlink("review-skill/checklist.md", link_target, options)
         .unwrap();
@@ -291,7 +315,7 @@ fn zip_acquisition_preserves_links_and_requires_an_explicit_unique_identity() {
     let home = ensure_test_home();
     let fixtures = tempfile::tempdir().expect("create fixtures");
     let zip_path = fixtures.path().join("skill.zip");
-    write_skill_zip(&zip_path, "assets/checklist.md");
+    write_skill_zip(&zip_path, "assets/checklist.md", b"- verify\n");
     let state = create_test_state().expect("create test state");
 
     let acquired = LibrarySkillAcquisitionService::acquire_from_zip(
@@ -310,6 +334,8 @@ fn zip_acquisition_preserves_links_and_requires_an_explicit_unique_identity() {
     .expect("read Library link")
     .file_type()
     .is_symlink());
+
+    write_skill_zip(&zip_path, "assets/checklist.md", b"- changed\n");
 
     let conflict = LibrarySkillAcquisitionService::acquire_from_zip(
         &state.db,
@@ -337,7 +363,7 @@ fn zip_acquisition_rejects_an_escaping_internal_symlink() {
     reset_test_fs();
     let fixtures = tempfile::tempdir().expect("create fixtures");
     let zip_path = fixtures.path().join("unsafe.zip");
-    write_skill_zip(&zip_path, "../../outside.md");
+    write_skill_zip(&zip_path, "../../outside.md", b"- verify\n");
     let state = create_test_state().expect("create test state");
 
     let error = LibrarySkillAcquisitionService::acquire_from_zip(

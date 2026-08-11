@@ -71,8 +71,12 @@ describe("LibrarySkillsPanel", () => {
     expect(screen.getByText("review-skill")).toBeInTheDocument();
     expect(screen.getByText(/owner\/repo/)).toBeInTheDocument();
     expect(screen.getByText(/skills\/review/)).toBeInTheDocument();
-    expect(screen.getByText("Claude")).toBeInTheDocument();
-    expect(screen.getByText("Codex")).toBeInTheDocument();
+    expect(
+      screen.getByText("skills.library.consumerClaude"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("skills.library.consumerCodex"),
+    ).toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(

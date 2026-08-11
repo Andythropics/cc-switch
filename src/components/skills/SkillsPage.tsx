@@ -227,6 +227,14 @@ export const SkillsPage = forwardRef<SkillsPageHandle, SkillsPageProps>(
         ? loadingDiscoverable || fetchingDiscoverable
         : false;
 
+    // With no configured repository, skills.sh is the real source even before
+    // the user explicitly changes the source toggle. All actions must use the
+    // same effective value that the UI renders.
+    const effectiveSource =
+      searchSource === "repos" && repos.length === 0 && !loading
+        ? "skillssh"
+        : searchSource;
+
     useImperativeHandle(ref, () => ({
       refresh: () => {
         refetchDiscoverable();
@@ -269,7 +277,7 @@ export const SkillsPage = forwardRef<SkillsPageHandle, SkillsPageProps>(
     const handleAcquire = async (key: string) => {
       let skill: DiscoverableSkill | undefined;
 
-      if (searchSource === "skillssh") {
+      if (effectiveSource === "skillssh") {
         const found = accumulatedResults.find((s) => s.key === key);
         if (found) {
           skill = toDiscoverableSkill(found);
@@ -284,7 +292,8 @@ export const SkillsPage = forwardRef<SkillsPageHandle, SkillsPageProps>(
       }
 
       try {
-        const sourceKind = searchSource === "skillssh" ? "marketplace" : "git";
+        const sourceKind =
+          effectiveSource === "skillssh" ? "marketplace" : "git";
         await acquireSkill(skill, sourceKind);
       } catch (error) {
         const errorMessage =
@@ -292,7 +301,7 @@ export const SkillsPage = forwardRef<SkillsPageHandle, SkillsPageProps>(
         if (errorMessage.includes("LIBRARY_DIRECTORY_CONFLICT")) {
           setCollision({
             skill,
-            sourceKind: searchSource === "skillssh" ? "marketplace" : "git",
+            sourceKind: effectiveSource === "skillssh" ? "marketplace" : "git",
           });
           setUniqueDirectory(`${skill.directory.split(/[/\\]/).pop()}-2`);
           return;
@@ -386,12 +395,6 @@ export const SkillsPage = forwardRef<SkillsPageHandle, SkillsPageProps>(
       skillsShResult && accumulatedResults.length < skillsShResult.totalCount;
     const searchingSkillsSh =
       (loadingSkillsSh || fetchingSkillsSh) && accumulatedResults.length === 0;
-
-    // 无仓库配置时默认切换到 skills.sh；仓库发现结果为空时仍保留仓库视图，方便手动刷新重试。
-    const effectiveSource =
-      searchSource === "repos" && repos.length === 0 && !loading
-        ? "skillssh"
-        : searchSource;
 
     useEffect(() => {
       onSourceChange?.(effectiveSource);

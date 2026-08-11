@@ -93,6 +93,20 @@ impl Database {
         .map_err(|error| AppError::Database(error.to_string()))
     }
 
+    pub fn get_library_skill_by_content_hash(
+        &self,
+        content_hash: &str,
+    ) -> Result<Option<LibrarySkill>, AppError> {
+        let conn = lock_conn!(self.conn);
+        conn.query_row(
+            &format!("{SELECT_LIBRARY_SKILL} WHERE content_hash = ?1"),
+            [content_hash],
+            decode_library_skill,
+        )
+        .optional()
+        .map_err(|error| AppError::Database(error.to_string()))
+    }
+
     pub fn update_library_skill_display_metadata(
         &self,
         id: &str,

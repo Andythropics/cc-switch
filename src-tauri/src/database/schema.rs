@@ -115,8 +115,9 @@ impl Database {
         )
         .map_err(|e| AppError::Database(e.to_string()))?;
 
-        // Redesigned macOS Skill Library metadata. This is deliberately
-        // separate from the legacy `skills.enabled_*` deployment snapshot.
+        // Redesigned macOS Skill Library metadata. Unsupported platforms keep
+        // their legacy schema and data untouched.
+        #[cfg(target_os = "macos")]
         Self::create_library_skills_table(conn)?;
 
         // 7. Settings 表
@@ -515,6 +516,7 @@ impl Database {
                         Self::migrate_v15_to_v16(conn)?;
                         Self::set_user_version(conn, 16)?;
                     }
+                    #[cfg(target_os = "macos")]
                     16 => {
                         log::info!("迁移数据库从 v16 到 v17（添加私有 Skill Library 元数据）");
                         Self::migrate_v16_to_v17(conn)?;
@@ -1202,6 +1204,7 @@ impl Database {
         Ok(())
     }
 
+    #[cfg(target_os = "macos")]
     fn create_library_skills_table(conn: &Connection) -> Result<(), AppError> {
         conn.execute(
             "CREATE TABLE IF NOT EXISTS library_skills (
@@ -1211,16 +1214,23 @@ impl Database {
                 description TEXT,
                 source_json TEXT NOT NULL,
                 compatibility_json TEXT NOT NULL,
-                content_hash TEXT NOT NULL,
+                content_hash TEXT NOT NULL UNIQUE,
                 acquired_at INTEGER NOT NULL,
                 updated_at INTEGER NOT NULL
             )",
             [],
         )
         .map_err(|error| AppError::Database(format!("创建 library_skills 表失败: {error}")))?;
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_library_skills_content_hash
+             ON library_skills(content_hash)",
+            [],
+        )
+        .map_err(|error| AppError::Database(format!("创建 Library 内容索引失败: {error}")))?;
         Ok(())
     }
 
+    #[cfg(target_os = "macos")]
     fn migrate_v16_to_v17(conn: &Connection) -> Result<(), AppError> {
         Self::create_library_skills_table(conn)?;
         log::info!("v16 -> v17 迁移完成：已添加私有 Skill Library 元数据");
@@ -3271,6 +3281,7 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn migrate_v16_to_v17_adds_private_library_metadata_without_touching_legacy_skills(
     ) -> Result<(), AppError> {

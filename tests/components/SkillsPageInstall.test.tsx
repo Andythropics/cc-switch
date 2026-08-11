@@ -162,10 +162,8 @@ describe("SkillsPage - skills.sh acquisition (regression)", () => {
 
     const user = userEvent.setup();
 
-    // Switch to skills.sh source
-    await user.click(screen.getByRole("button", { name: /skills\.sh/i }));
-
-    // Type a query and submit
+    // No repository is configured, so skills.sh is the effective source on
+    // first render without requiring the user to toggle it again.
     const input = screen.getByPlaceholderText(
       "skills.skillssh.searchPlaceholder",
     );

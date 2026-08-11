@@ -2288,6 +2288,8 @@
       "acquire": "获取",
       "acquired": "已获取",
       "notAcquired": "未获取",
+      "consumerClaude": "Claude",
+      "consumerCodex": "Codex",
       "acquiring": "获取中...",
       "acquireSuccess": "已获取技能 {{name}}",
       "acquireFailed": "获取技能失败",

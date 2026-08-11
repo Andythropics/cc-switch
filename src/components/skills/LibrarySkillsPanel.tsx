@@ -54,14 +54,14 @@ const sourceSummary = (skill: LibrarySkill) => {
   if (skill.source.repoOwner && skill.source.repoName) {
     return `${skill.source.repoOwner}/${skill.source.repoName}`;
   }
-  return skill.source.kind === "zip" ? "ZIP" : skill.source.kind;
+  return skill.source.url;
 };
 
 function CompatibilityBadge({
   consumer,
   result,
 }: {
-  consumer: "Claude" | "Codex";
+  consumer: string;
   result: ConsumerCompatibility;
 }) {
   const Icon = result.compatible ? CheckCircle2 : XCircle;
@@ -261,7 +261,9 @@ export const LibrarySkillsPanel = forwardRef<
                                 : "skills.library.sourceMarketplace",
                           )}
                         </Badge>
-                        <span>{sourceSummary(skill)}</span>
+                        {sourceSummary(skill) && (
+                          <span>{sourceSummary(skill)}</span>
+                        )}
                         {skill.source.marketplace && (
                           <span>{skill.source.marketplace}</span>
                         )}
@@ -276,11 +278,11 @@ export const LibrarySkillsPanel = forwardRef<
                           </span>
                         )}
                         <CompatibilityBadge
-                          consumer="Claude"
+                          consumer={t("skills.library.consumerClaude")}
                           result={skill.compatibility.claude}
                         />
                         <CompatibilityBadge
-                          consumer="Codex"
+                          consumer={t("skills.library.consumerCodex")}
                           result={skill.compatibility.codex}
                         />
                       </div>
